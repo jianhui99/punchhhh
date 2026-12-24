@@ -1,4 +1,5 @@
 @import '@fontsource/zcool-qingke-huangyou/index.css';
+@import '@fontsource/ma-shan-zheng/index.css';
 
 :root {
   --ink: #0c1f1c;
@@ -6,6 +7,7 @@
   --red: #ff3a26;
   --amber: #ffb52e;
   --jade: #2dffb0;
+  --brush: 'Ma Shan Zheng', 'Kaiti SC', 'KaiTi', serif;
   --display: 'ZCOOL QingKe HuangYou', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   font-family: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
   font-weight: 600;
@@ -43,6 +45,49 @@ body { height: 100dvh; overflow: hidden; user-select: none; -webkit-user-select:
 #combo-info { display: inline-flex; gap: 0.9em; font-size: clamp(16px, 2.4vh, 26px); text-shadow: 0 2px 0 rgb(0 0 0 / 0.55); }
 #combo-info[hidden] { display: none; }
 #combo-bonus { color: var(--amber); }
+
+/* Top right corner: things to do between punches. */
+.tools { position: fixed; top: max(1.8vh, 12px); right: clamp(12px, 1.8vw, 30px); display: grid; justify-items: end; gap: 8px; }
+.tools button {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.35em 0.7em 0.35em 0.4em;
+  font: inherit;
+  font-size: clamp(14px, 1.9vh, 18px);
+  color: var(--bone);
+  background: rgb(12 31 28 / 0.75);
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.tools kbd { min-width: 1.6em; padding: 0.1em 0.3em; font: inherit; text-align: center; color: #4a1208; background: var(--bone); border-radius: 5px; box-shadow: 0 2px 0 #b79f78; }
+.tools button:hover, .tools [aria-expanded='true'] { background: #a8120c; }
+.tools button:active kbd { transform: translateY(2px); box-shadow: none; }
+.tools button:focus-visible, #rack label:has(:focus-visible) { outline: 3px solid var(--jade); outline-offset: 2px; }
+
+/* A steel locker hung at the right edge, clear of the opponent and both fists. */
+#locker {
+  inset: 50% clamp(12px, 1.8vw, 30px) auto auto;
+  margin: 0;
+  translate: 0 -50%;
+  width: min(270px, 46vw);
+  padding: 14px;
+  color: var(--bone);
+  background: repeating-linear-gradient(0deg, transparent 0 21px, rgb(0 0 0 / 0.16) 21px 22px), #1d4a41;
+  border: 4px solid #0b1b18;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 2px rgb(255 241 218 / 0.16), 0 18px 40px rgb(0 0 0 / 0.6);
+}
+#locker p { margin-top: 10px; font-size: 14px; text-align: center; }
+#rack { display: grid; gap: 7px; padding: 0; border: 0; }
+#rack legend { margin-bottom: 8px; font: 400 30px / 1 var(--display); color: var(--amber); }
+#rack label { display: grid; gap: 2px; padding: 8px 12px; background: #0f2823; border-radius: 4px; cursor: pointer; }
+#rack label:hover { background: #17382f; }
+#rack label:has(:checked) { color: #4a1208; background: var(--amber); }
+#rack input { position: absolute; opacity: 0; }
+#rack strong { font: 400 23px / 1.1 var(--display); }
+#rack small { font-size: 13px; }
 
 #words { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
 #words span {
@@ -108,12 +153,160 @@ body { height: 100dvh; overflow: hidden; user-select: none; -webkit-user-select:
   to { translate: 1.5px 0; }
 }
 
+/* Skills stand on the tube where the rage reaches their cost. */
+.gauge { position: relative; flex: 1; min-width: 0; }
+#skills { list-style: none; padding: 0; }
+#skills li {
+  position: absolute;
+  left: calc(var(--at) * 100%);
+  bottom: calc(100% + 7px);
+  translate: -50% 0;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  font-size: clamp(12px, 1.7vh, 15px);
+  opacity: 0.5;
+  transition: opacity 0.2s;
+}
+#skills li::after { content: ''; width: 2px; height: 7px; margin-top: -4px; background: currentColor; }
+#skills kbd {
+  min-width: 2em;
+  padding: 0.25em 0.45em;
+  font: inherit;
+  text-align: center;
+  color: var(--bone);
+  background: rgb(12 31 28 / 0.75);
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1.5px rgb(255 241 218 / 0.5);
+}
+#skills .ready { opacity: 1; }
+#skills .ready kbd { color: #4a1208; background: var(--amber); box-shadow: 0 0 16px rgb(255 181 46 / 0.8); }
+#skills.busy li { opacity: 0.25; }
+#skills .deny { animation: deny 0.3s linear; }
+
+@keyframes deny {
+  20%, 60% { transform: translateX(-5px); }
+  40%, 80% { transform: translateX(5px); }
+}
+
+/* Skill name on a banner that slams in from the left. The ultimate gets the full width. */
+#cutin { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+#cutin p {
+  position: absolute;
+  top: 24%;
+  left: -4vw;
+  padding: 0.12em 1.1em 0.16em 8vw;
+  font: 400 clamp(40px, 9vh, 104px) / 1.1 var(--display);
+  white-space: nowrap;
+  color: var(--bone);
+  background: var(--red);
+  border-bottom: 0.09em solid var(--amber);
+  rotate: -4deg;
+  opacity: 0;
+}
+#cutin em { display: none; }
+#cutin.go p { animation: banner 1s cubic-bezier(0.1, 0.9, 0.3, 1); }
+#cutin.ultimate p { top: 60%; width: 110vw; font-family: var(--brush); font-size: min(19vh, 13vw); }
+#cutin.ultimate em { display: inline; margin-right: 0.35em; font-style: normal; color: var(--amber); -webkit-text-stroke: 0.05em #4a1208; paint-order: stroke fill; }
+#cutin.ultimate.go p { animation-duration: 1.25s; }
+
+@keyframes banner {
+  0% { opacity: 1; transform: translateX(-105%); }
+  16% { opacity: 1; transform: none; }
+  80% { opacity: 1; transform: translateX(1.5%); }
+  100% { opacity: 0; transform: translateX(12%); }
+}
+
+/* Titles for the ultimate. The bars and hidden HUD tell the player to sit back and watch. */
+.combo, .deck, .tools { transition: opacity 0.2s; }
+.cinema :is(.combo, .deck, .tools, #words) { opacity: 0; }
+.cinema .tools { pointer-events: none; }
+body::before, body::after {
+  content: '';
+  position: fixed;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  height: 9vh;
+  background: #000;
+  transition: translate 0.25s cubic-bezier(0.1, 0.9, 0.3, 1);
+}
+body::before { top: 0; translate: 0 -100%; }
+body::after { bottom: 0; translate: 0 100%; }
+body.cinema::before, body.cinema::after { translate: 0 0; }
+
+.titles > div { position: fixed; pointer-events: none; visibility: hidden; }
+.titles > .on { visibility: visible; }
+
+/* Two slabs slide in and leave a slanted window on his eyes. */
+#slash { inset: 0; overflow: hidden; filter: drop-shadow(0 7px 0 var(--amber)) drop-shadow(0 -7px 0 var(--amber)); }
+#slash::before, #slash::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(-9deg, #a8120c 0 26px, #8d0d08 26px 34px, #a8120c 34px 88px, #c21a12 88px 94px);
+}
+#slash::before { clip-path: polygon(0 0, 100% 0, 100% 20%, 0 37%); }
+#slash::after { clip-path: polygon(0 80%, 100% 63%, 100% 100%, 0 100%); }
+#slash.on::before { animation: slab 0.2s cubic-bezier(0.1, 0.9, 0.3, 1); --from: 100%; }
+#slash.on::after { animation: slab 0.2s cubic-bezier(0.1, 0.9, 0.3, 1); --from: -100%; }
+
+@keyframes slab {
+  from { transform: translateX(var(--from)); }
+}
+
+#glyph {
+  top: 50%;
+  left: calc(50% + var(--side) * min(29vw, 62vh));
+  translate: -50% -50%;
+  font: 400 min(74vh, 60vw) / 1 var(--brush);
+  color: #0a0605;
+  -webkit-text-stroke: 0.045em #fff1da;
+  paint-order: stroke fill;
+}
+#glyph.on { animation: stamp 0.14s cubic-bezier(0.3, 0, 0.6, 1); }
+
+@keyframes stamp {
+  from { transform: scale(2.3) rotate(calc(var(--side) * 14deg)); opacity: 0; }
+}
+
+#clock {
+  inset: auto 0 13vh;
+  text-align: center;
+  font: 400 min(17vh, 15vw) / 1 var(--display);
+  font-variant-numeric: tabular-nums;
+  color: #fff3e0;
+  text-shadow: 0 0 0.05em #fff, 0 0 0.16em var(--amber), 0 0 0.4em var(--amber), 0 0 0.05em #000;
+}
+
+/* A rubber stamp on the time card. */
+#finish {
+  top: 22vh;
+  right: max(9vw, 20px);
+  padding: 0.16em 0.34em 0.62em;
+  font: 400 min(21vh, calc(70vw / var(--n, 3))) / 1.05 var(--brush);
+  color: #d8201a;
+  background: #fff1da;
+  border: 0.05em solid #d8201a;
+  outline: 0.02em solid #d8201a;
+  outline-offset: -0.12em;
+  border-radius: 0.08em;
+  rotate: -11deg;
+}
+#finish::after {
+  content: attr(data-note);
+  position: absolute;
+  inset: auto 0 0.75em;
+  text-align: center;
+  font: 400 0.21em / 1 var(--display);
+}
+#finish.on { animation: stamp 0.16s cubic-bezier(0.3, 0, 0.6, 1); --side: 1; }
+
 /* Rage is a neon tube that lights up from the left electrode. */
 .rage { --fill: 0; flex: 0 1 600px; min-width: 0; display: flex; align-items: center; gap: 14px; font-size: clamp(15px, 2vh, 19px); white-space: nowrap; text-shadow: 0 1px 0 rgb(0 0 0 / 0.7), 0 0 10px var(--ink); }
 #rage-value { min-width: 2.2em; }
 .tube {
   position: relative;
-  flex: 1;
   height: clamp(16px, 2.3vh, 22px);
   padding: 5px 13px;
   border-radius: 99px;
@@ -145,4 +338,5 @@ body { height: 100dvh; overflow: hidden; user-select: none; -webkit-user-select:
 @media (prefers-reduced-motion: reduce) {
   #last.pop, .rage.full .gas, .key.max kbd { animation: none; }
   .gas { transition: none; }
+  #skills .deny, .titles > .on, #slash.on::before, #slash.on::after { animation: none; }
 }

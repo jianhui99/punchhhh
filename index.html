@@ -16,15 +16,34 @@
       <p id="combo-info" hidden><span id="combo-count"></span><span id="combo-bonus"></span></p>
     </header>
 
+    <nav class="tools" aria-label="工具">
+      <button id="open-locker" type="button" aria-expanded="false" aria-controls="locker"><kbd>E</kbd>装备库</button>
+      <button id="reset" type="button"><kbd>R</kbd>重置</button>
+    </nav>
+    <div id="locker" popover="manual">
+      <fieldset id="rack"><legend>装备库</legend></fieldset>
+      <p>按 J / K 试手感</p>
+    </div>
+
     <div id="words" aria-hidden="true"></div>
+    <div class="titles" aria-hidden="true">
+      <div id="slash"></div>
+      <div id="glyph"></div>
+      <div id="clock"></div>
+      <div id="finish"></div>
+    </div>
+    <div id="cutin" aria-hidden="true"><p><em>奥义</em><span id="cutin-name"></span></p></div>
 
     <footer class="deck">
       <p id="hint">点按 J / K 出拳，按住蓄力，松开打出重拳</p>
       <div class="row">
         <div class="key" id="key-L"><kbd>J</kbd><span>左拳</span></div>
-        <div class="rage" id="rage" role="meter" aria-label="怒气" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="rage" id="rage">
           <span>怒气</span>
-          <div class="tube"><div class="gas"></div></div>
+          <div class="gauge">
+            <ul id="skills" aria-label="技能"></ul>
+            <div class="tube" id="rage-meter" role="meter" aria-label="怒气" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="gas"></div></div>
+          </div>
           <span id="rage-value">0</span>
         </div>
         <div class="key" id="key-R"><kbd>K</kbd><span>右拳</span></div>

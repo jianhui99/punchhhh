@@ -4,6 +4,7 @@ import {
   PlaneGeometry, PMREMGenerator, PointLight, Points, PointsMaterial, RepeatWrapping, Scene, ShaderMaterial, SphereGeometry,
   SpotLight, SRGBColorSpace, TorusGeometry, TubeGeometry, Vector3, type Material, type WebGLRenderer,
 } from 'three'
+import { Spring } from './spring.ts'
 
 // A tenement boxing gym under Hong Kong style neon signs.
 
@@ -100,6 +101,10 @@ export interface Gym {
   update(dt: number): void
   /** Shakes the ropes, bags and lamps. */
   jolt(strength: number): void
+  /** Someone was thrown into the back ropes. */
+  ropeHit(): void
+  /** Cracks the wall and canvas and knocks the neon out for a moment. */
+  shatter(): void
 }
 
 export function buildGym(scene: Scene, renderer: WebGLRenderer): Gym {
@@ -154,10 +159,12 @@ export function buildGym(scene: Scene, renderer: WebGLRenderer): Gym {
   key.shadow.radius = 5
   spot(JADE, 15, [-2.7, 2.5, -3.9], [0, 1.45, -1.75], 0.5)
   spot(RED, 22, [2.7, 2.3, -3.9], [0, 1.4, -1.75], 0.5)
+  const washes: { light: PointLight; power: number }[] = []
   for (const [c, x, y, z, p] of [[RED, 3.9, 2.6, -6.9, 9], [JADE, -4, 2.6, -6.9, 7], [AMBER, 0, 2, -6.6, 4]] as const) {
     const l = new PointLight(c, p, 0, 1.7)
     l.position.set(x, y, z)
     scene.add(l)
+    washes.push({ light: l, power: p })
   }
 
   // Ring canvas
@@ -208,8 +215,9 @@ export function buildGym(scene: Scene, renderer: WebGLRenderer): Gym {
 
   // Neon: a halo behind the opponent, signs on both sides.
   const halo = new Group()
-  halo.add(new Mesh(new TorusGeometry(2.05, 0.035, 12, 120), glow(RED, 3.4)))
-  halo.add(new Mesh(new TorusGeometry(1.86, 0.02, 12, 120), glow(AMBER, 2.4)))
+  const tubes = [glow(RED, 3.4), glow(AMBER, 2.4)]
+  halo.add(new Mesh(new TorusGeometry(2.05, 0.035, 12, 120), tubes[0]), new Mesh(new TorusGeometry(1.86, 0.02, 12, 120), tubes[1]))
+  const tubeColors = tubes.map((m) => m.color.clone())
   halo.position.set(0, 2.15, -8.3)
   scene.add(halo)
   const signs: [string, string, number, number, number, number][] = [
@@ -232,6 +240,7 @@ export function buildGym(scene: Scene, renderer: WebGLRenderer): Gym {
   const post = new MeshStandardMaterial({ color: '#2b2f33', roughness: 0.35, metalness: 0.8 })
   const ropeColors = ['#f0e8d8', '#c8251a', '#f0e8d8', '#c8251a']
   const ropes: Mesh[] = []
+  const backRopes: { position: BufferAttribute; z: Float32Array }[] = []
   ropeColors.forEach((c, i) => {
     const y = 0.42 + i * 0.36
     const m = new MeshStandardMaterial({ color: c, roughness: 0.45 })
@@ -241,8 +250,10 @@ export function buildGym(scene: Scene, renderer: WebGLRenderer): Gym {
       r.castShadow = true
       scene.add(r)
       ropes.push(r)
+      return r
     }
-    line(new Vector3(-3, y, -4.5), new Vector3(3, y, -4.5))
+    const back = line(new Vector3(-3, y, -4.5), new Vector3(3, y, -4.5)).geometry.getAttribute('position') as BufferAttribute
+    backRopes.push({ position: back, z: Float32Array.from({ length: back.count }, (_, v) => back.getZ(v)) })
     line(new Vector3(-3, y, -4.5), new Vector3(-3, y, 1.6))
     line(new Vector3(3, y, -4.5), new Vector3(3, y, 1.6))
   })
@@ -304,14 +315,73 @@ export function buildGym(scene: Scene, renderer: WebGLRenderer): Gym {
   }))
   scene.add(motes)
 
+  // Damage decals, hidden until something breaks.
+  const crackMap = canvasTexture(1024, 1024, (g) => {
+    g.lineCap = g.lineJoin = 'round'
+    const crack = (x: number, y: number, angle: number, length: number, width: number) => {
+      const path = new Path2D()
+      path.moveTo(x, y)
+      while (length > 0) {
+        const step = 18 + Math.random() * 40
+        angle += (Math.random() - 0.5) * 0.9
+        x += Math.cos(angle) * step
+        y += Math.sin(angle) * step
+        length -= step
+        path.lineTo(x, y)
+        if (width > 3 && Math.random() < 0.3) crack(x, y, angle + (Math.random() < 0.5 ? -0.8 : 0.8), length * 0.5, width * 0.55)
+      }
+      g.strokeStyle = '#070908'
+      g.lineWidth = width
+      g.stroke(path)
+      g.strokeStyle = AMBER
+      g.lineWidth = width * 0.26
+      g.stroke(path)
+    }
+    for (let i = 0; i < 13; i++) crack(512, 512, (i / 13) * Math.PI * 2 + Math.random() * 0.3, 280 + Math.random() * 160, 13)
+  })
+  const crackMat = new MeshBasicMaterial({ map: crackMap, transparent: true, depthWrite: false, opacity: 0 })
+  const cracks = [new Mesh(new PlaneGeometry(8, 8), crackMat), new Mesh(new PlaneGeometry(4.4, 4.4), crackMat)]
+  cracks[0].position.set(0, 2.2, -8.55)
+  cracks[1].position.set(0, 0.006, -1.8)
+  cracks[1].rotation.x = -Math.PI / 2
+  for (const c of cracks) c.visible = false
+  scene.add(...cracks)
+
+  const flex = new Spring(240, 8)
+  let damage = 0
+  let blackout = 0
   let t = 0
   let energy = 0
   return {
     jolt(strength) {
       energy = Math.min(1, energy + strength)
     },
+    ropeHit() {
+      flex.v = -7
+      energy = 1
+    },
+    shatter() {
+      damage = blackout = energy = 1
+    },
     update(dt) {
       t += dt
+      flex.step(dt)
+      if (Math.abs(flex.x) + Math.abs(flex.v) > 0.002) {
+        for (const { position, z } of backRopes) {
+          for (let v = 0; v < position.count; v++) position.setZ(v, z[v] + flex.x * (1 - (position.getX(v) / 3) ** 2))
+          position.needsUpdate = true
+        }
+      }
+      // Cracks glow while hot, cool down, then the gym quietly repairs itself.
+      damage = Math.max(0, damage - dt / 6)
+      crackMat.opacity = Math.min(1, damage * 3)
+      crackMat.color.setScalar(1 + Math.max(0, damage - 0.6) * 7)
+      for (const c of cracks) c.visible = damage > 0
+      blackout = Math.max(0, blackout - dt / 2)
+      // The tubes stutter back slowly, a couple of times a second, to stay clear of strobing.
+      const lit = Math.abs(Math.sin(Math.floor(t * 5) * 12.9)) >= blackout ? 1 : 0.06
+      tubes.forEach((m, i) => m.color.copy(tubeColors[i]).multiplyScalar(lit))
+      for (const w of washes) w.light.intensity = w.power * (1 - blackout * 0.75)
       energy *= Math.exp(-dt * 1.6)
       for (const s of swaying) s.obj.rotation[s.axis] = Math.sin(t * 1.5 + s.phase) * (s.amount + energy * 0.07)
       ropes.forEach((r, i) => { r.position.y = Math.sin(t * 46 + i) * energy * energy * 0.018 })
@@ -319,7 +389,7 @@ export function buildGym(scene: Scene, renderer: WebGLRenderer): Gym {
       motes.position.y = Math.sin(t * 0.2) * 0.1
       // One tired sign buzzes now and then.
       const dip = Math.sin(t * 0.9) > 0.93 && Math.sin(t * 61) > 0 ? 0.7 : 1.7
-      flicker[3].color.setScalar(dip)
+      flicker.forEach((m, i) => m.color.setScalar((i === 3 ? dip : 1.7) * lit))
     },
   }
 }

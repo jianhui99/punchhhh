@@ -125,10 +125,30 @@ const shoeSdf: Sdf = blend(
   [capsule([0, 0.06, -0.02], [0, 0.17, -0.03], 0.062, 0.058), 0.04],
 )
 
+/** `reach` is how far back he flies in metres; past 2.5 he bounces off the ropes. */
+const STATUE = flesh(new MeshPhysicalMaterial({ color: '#ffb52e', metalness: 0.9, roughness: 0.2, clearcoat: 1, emissive: '#5a2f00', emissiveIntensity: 0.5 }))
+
+export interface Launch { height: number; spins: number; reach: number }
+
+const ROPES = 2.5
+const FLY_OUT = 0.55
+const FLY_BACK = 0.62
+
 interface Arm { shoulder: Group; elbow: Group; swing: Spring; lift: Spring; side: number }
 
 export class Opponent {
   root = new Group()
+  /** 0 to 1: eyes wide, brows up, smirk gone. */
+  fear = 0
+  /** 0 to 1: head tipped back to stare at the ceiling. */
+  lookUp = 0
+  /** Height scale as an offset from 1. Pressing drives it, releasing lets it spring back. */
+  private flat = new Spring(150, 6.5)
+  private pressed = false
+  onRopes = () => {}
+  onLand = () => {}
+  private flight: (Launch & { t: number; turned: boolean }) | null = null
+  private home: Vector3
   private body = new Group()
   private neck = new Group()
   private head = new Group()
@@ -155,8 +175,14 @@ export class Opponent {
   private time = 0
   private nextBlink = 2
   private blink = 0
+  /** 0 to 1: rings like a struck bell, then fades. */
+  buzz = 0
+  /** Seconds since his quiff was cut off. */
+  private shaved = Infinity
 
-  constructor() {
+  constructor(home: Vector3) {
+    this.home = home.clone()
+    this.root.position.copy(home)
     this.skin.vertexColors = true
     this.buildBody()
     this.buildHead()
@@ -307,6 +333,139 @@ export class Opponent {
     }
   }
 
+  get airborne() {
+    return this.flight !== null
+  }
+
+  /** 0 to 1 on the way back from a launch, 1 when he is standing. */
+  get incoming() {
+    return this.flight ? Math.max(0, (this.flight.t - FLY_OUT) / FLY_BACK) : 1
+  }
+
+  /** Height of the body's centre above where it normally stands. */
+  get altitude() {
+    return this.flight ? this.root.position.y + Math.cos(this.root.rotation.x) - 1 : 0
+  }
+
+  launch(l: Launch) {
+    this.flight = { ...l, t: 0, turned: false }
+    this.flail(6)
+  }
+
+  /** Something heavy is `height` metres above the canvas. Squashes him if he does not fit under it. */
+  press(height: number) {
+    const scale = Math.min(1, height / 2.1)
+    this.pressed = scale < 1
+    this.flat.x = scale - 1
+    this.flat.v = 0
+    if (this.pressed) this.pain = 1
+  }
+
+  /** Lets him pop back to full height. */
+  release() {
+    if (!this.pressed) return
+    this.pressed = false
+    this.flat.v = 5
+    this.pain = 1
+    this.flail(4)
+  }
+
+  /** Drops every trace of the last hits at once, so a close-up finds him facing the camera. */
+  compose() {
+    for (const s of [this.yaw, this.pitch, this.roll, this.leanX, this.leanZ, this.twist, this.squash]) s.x = s.v = 0
+    for (const { depth } of this.slots) depth.x = depth.v = 0
+    for (const eye of this.eyes) eye.squeeze = eye.pop.x = eye.pop.v = 0
+    this.pain = this.blink = 0
+  }
+
+  /** Holds him `height` metres above the canvas. */
+  float(height: number) {
+    this.root.position.y = this.home.y + height
+  }
+
+  /** Lays him on his back: 0 is standing, 1 is flat on the canvas. */
+  lie(k: number) {
+    this.root.rotation.x = (-k * Math.PI) / 2
+    this.root.position.y = this.home.y + k * 0.2
+  }
+
+  /** Turns him into a solid gold statue, or back. */
+  gild(on: boolean) {
+    this.root.traverse((o) => {
+      if (!(o instanceof Mesh)) return
+      o.userData.plain ??= o.material
+      o.material = on ? STATUE : o.userData.plain
+    })
+  }
+
+  /** Cuts off the quiff. It slides away and grows back a few seconds later. */
+  shave() {
+    this.shaved = 0
+  }
+
+  /** Ends every staged state a skill may have left him in. */
+  recover() {
+    this.fear = this.lookUp = 0
+    this.release()
+    this.gild(false)
+    if (this.flight) return
+    this.root.position.copy(this.home)
+    this.root.rotation.set(0, 0, 0)
+  }
+
+  /** Back to how he looked before the first punch. */
+  reset() {
+    this.flight = null
+    this.pressed = false
+    this.recover()
+    this.compose()
+    this.flush = this.buzz = 0
+    this.shaved = Infinity
+    for (const s of [this.flat, this.hair, this.hairSide, ...this.arms.flatMap((a) => [a.swing, a.lift])]) s.x = s.v = 0
+  }
+
+  private flail(v: number) {
+    for (const arm of this.arms) {
+      arm.lift.v = v
+      arm.swing.v = v
+    }
+    this.hair.v = v
+  }
+
+  /** Tumbles backwards about his own centre, then comes back and lands on his feet. */
+  private fly(dt: number) {
+    const f = this.flight
+    if (!f) return
+    f.t += dt
+    this.pain = Math.max(this.pain, 0.8)
+    const out = f.t < FLY_OUT
+    const k = Math.min(1, out ? f.t / FLY_OUT : (f.t - FLY_OUT) / FLY_BACK)
+    if (!out && !f.turned) {
+      f.turned = true
+      if (f.reach > ROPES) {
+        this.onRopes()
+        this.squash.v = 5
+        this.pitch.v = 9
+        this.flail(-5)
+      }
+    }
+    const lean = Math.min(0.35, f.reach * 0.2)
+    const back = f.reach * (out ? 1 - (1 - k) ** 2 : (1 - k) ** 1.4)
+    const rise = f.height * 4 * k * (1 - k) * (out ? 1 : 0.5)
+    const tilt = out ? -(f.spins * Math.PI * 2 + lean) * k : -lean * (1 - k)
+    this.root.rotation.x = tilt
+    this.root.position.set(this.home.x, this.home.y + 1 + rise - Math.cos(tilt), this.home.z - back - Math.sin(tilt))
+    if (out || k < 1) return
+    this.flight = null
+    this.root.position.copy(this.home)
+    this.root.rotation.x = 0
+    this.squash.v = -4
+    this.pitch.v = 4
+    this.leanZ.v = 1.5
+    this.flail(-3)
+    this.onLand()
+  }
+
   /** World position of a head-local point, following the head as it reels. */
   aim(local: Vector3, out: Vector3) {
     return this.head.localToWorld(out.copy(local))
@@ -331,9 +490,9 @@ export class Opponent {
       spring.x = MathUtils.clamp(spring.x + jump * force, -1, 1)
       spring.v = velocity * force
     }
-    const upward = Math.max(0, dir.y)
     kick(this.yaw, -s * 0.13, -s * 8.5)
-    kick(this.pitch, -0.07 - upward * 0.12, -3.6 - upward * 7)
+    // Blows from below snap the head back, blows from above make it nod.
+    kick(this.pitch, -0.07 - dir.y * 0.12, -3.6 - dir.y * 7)
     kick(this.roll, s * 0.09, s * 5)
     kick(this.leanX, -s * 0.012, -s * 1.1)
     kick(this.leanZ, -0.015, -1.5)
@@ -358,14 +517,19 @@ export class Opponent {
 
   update(dt: number, camera: Vector3) {
     this.time += dt
-    const t = this.time
+    this.fly(dt)
+    if (!this.pressed) this.flat.step(dt)
+    const tall = Math.max(0.07, 1 + this.flat.x)
+    const wide = Math.min(1.75, 1 / Math.sqrt(tall))
+    this.root.scale.set(wide, tall, wide)
+    const { time: t, fear } = this
     this.pain = Math.max(0, this.pain - dt * 2.1)
     this.flush = Math.max(0, this.flush - dt * 0.025)
     const pain = MathUtils.smoothstep(this.pain, 0, 0.55)
     const calm = 1 - pain
 
     this.neck.rotation.set(
-      limit(this.pitch.step(dt), 0.42) + calm * (Math.sin(t * 1.7) * 0.025 - 0.05),
+      limit(this.pitch.step(dt), 0.42) + calm * (Math.sin(t * 1.7) * 0.025 - 0.05) - this.lookUp * 0.42,
       limit(this.yaw.step(dt), 0.8) + calm * Math.sin(t * 0.7) * 0.1,
       limit(this.roll.step(dt), 0.42) + calm * Math.sin(t * 1.15) * 0.06,
     )
@@ -374,9 +538,16 @@ export class Opponent {
     const leanX = limit(this.leanX.step(dt), 0.28)
     const leanZ = limit(this.leanZ.step(dt), 0.28)
     this.body.rotation.set(leanZ * 0.9, limit(this.twist.step(dt), 0.5), -leanX * 0.9)
-    this.body.position.set(leanX * 0.5, 0.66 + Math.sin(t * 3.4) * 0.006, leanZ * 0.5)
+    this.buzz *= Math.exp(-dt * 2.8)
+    this.body.position.set(leanX * 0.5 + Math.sin(t * 95) * 0.035 * this.buzz, 0.66 + Math.sin(t * 3.4) * 0.006, leanZ * 0.5)
     this.body.scale.setScalar(1 + Math.sin(t * 1.7) * 0.006)
     this.quiff.rotation.set(-this.hair.step(dt) * 0.55 + Math.sin(t * 3.4) * 0.015, 0, this.hairSide.step(dt) * 0.5)
+    this.shaved += dt
+    const sliding = this.shaved < 0.7
+    const cut = sliding ? this.shaved : 0
+    this.quiff.position.set(cut * 0.8, 0.2 + cut * 0.25 - cut * cut * 3, 0.02)
+    this.quiff.rotation.z -= cut * 5
+    this.quiff.scale.setScalar(sliding ? 1 : Math.max(0.001, MathUtils.smoothstep(this.shaved, 6, 6.5)))
 
     for (const arm of this.arms) {
       const lift = Math.max(-0.25, arm.lift.step(dt))
@@ -398,14 +569,14 @@ export class Opponent {
       const pop = eye.pop.step(dt)
       const shut = Math.max(MathUtils.smoothstep(eye.squeeze, 0, 0.45), Math.sin(this.blink * Math.PI))
       // 0 is wide open, 1 is shut. The smug rest pose is half-lidded.
-      const wide = MathUtils.clamp(pop * 3.5, 0, 1)
+      const wide = Math.max(fear, MathUtils.clamp(pop * 3.5, 0, 1))
       const close = MathUtils.lerp(MathUtils.lerp(0.76, 0.08, wide), 1, shut)
       eye.upper.rotation.set(-1.15 + close * 1.2, 0, eye.side * 0.12 * calm)
       eye.lower.rotation.set(Math.PI + 0.95 - Math.max(shut, 0.12 * calm) * 0.95, 0, 0)
-      eye.ball.scale.setScalar(1 + Math.max(0, pop) * 0.75)
+      eye.ball.scale.setScalar(1 + Math.max(0, pop) * 0.75 + fear * 0.12)
       eye.ball.position.z = Math.max(0, pop) * 0.06
       eye.ball.rotation.set(
-        Math.sin(t * 17) * spin + calm * (0.1 - (camera.y - 1.6) * 0.3),
+        Math.sin(t * 17) * spin + calm * (0.1 - (camera.y - 1.6) * 0.3) - this.lookUp * 0.35,
         Math.cos(t * 17) * spin - eye.side * 0.07 * calm - limit(this.yaw.x, 0.8) * 0.5,
         0,
       )
@@ -414,7 +585,7 @@ export class Opponent {
       eye.brow.rotation.z = eye.side * (calm * (eye.side > 0 ? 0.2 : 0.22) - shut * 0.5 - wide * 0.35)
     }
 
-    const open = MathUtils.smoothstep(this.pain, 0.12, 0.6)
+    const open = Math.max(fear * 0.45, MathUtils.smoothstep(this.pain, 0.12, 0.6))
     this.mouth.visible = open > 0.02
     this.mouth.scale.set(0.55 + open * 0.55, Math.max(0.02, open) * (1.05 + Math.sin(t * 24) * 0.06), 1)
     this.smirk.visible = open < 0.35

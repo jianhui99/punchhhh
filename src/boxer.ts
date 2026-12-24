@@ -3,15 +3,17 @@ import { Arm, type Style } from './arm.ts'
 import type { Hand } from './game.ts'
 import { blend, capsule, ellipsoid, sculpt, smax, type Sdf } from './sdf.ts'
 import { Spring } from './spring.ts'
+import type { Weapon } from './weapons.ts'
 
-/** The view looks slightly down so the player sees their own chest and shoulders. */
+/** The view looks slightly down, just enough for the player to see their own shoulders. */
 export const LOOK_DOWN = 0.12
 
 /** Resting torso angle: left shoulder leads. */
 const STANCE = -0.2
-const WAIST = new Vector3(0, -0.76, -0.46)
+/** Far enough back that only the shoulders reach into the picture, never the chest or the missing neck. */
+const WAIST = new Vector3(0, -0.76, -0.28)
 /** Shoulder joint relative to the waist, for the right side. */
-const JOINT = new Vector3(0.225, 0.45, -0.04)
+const JOINT = new Vector3(0.225, 0.465, -0.04)
 
 // Torso, with the origin midway between the shoulder joints. Only the part the camera can see.
 const torsoSdf: Sdf = blend(
@@ -35,7 +37,7 @@ const vestSdf: Sdf = (x, y, z) => {
 export class Boxer {
   group = new Group()
   arms: Record<Hand, Arm>
-  private torso = new Group()
+  torso = new Group()
   private twist = new Spring(170, 20)
   private lean = new Spring(300, 30)
   private active: Hand | null = null
@@ -69,6 +71,18 @@ export class Boxer {
     this.group.add(this.torso, this.arms.L.group, this.arms.R.group)
   }
 
+  equip(weapon: Weapon) {
+    this.arms.L.equip(weapon)
+    this.arms.R.equip(weapon)
+  }
+
+  /** Breaks off whatever the body is doing and lets both arms come home. */
+  rest() {
+    this.active = null
+    this.arms.L.rest()
+    this.arms.R.rest()
+  }
+
   get striking() {
     return this.active !== null
   }
@@ -92,11 +106,16 @@ export class Boxer {
     return -0.05 * Math.max(this.arms.L.wound, this.arms.R.wound)
   }
 
-  /** `hurried` shortens the strike when more punches are already waiting. */
-  punch(hand: Hand, style: Style, charge: number, hurried: boolean) {
+  /** World position of a glove. */
+  fist(hand: Hand, out: Vector3) {
+    return this.group.localToWorld(out.copy(this.arms[hand].fist))
+  }
+
+  /** `speed` above 1 shortens the strike. */
+  punch(hand: Hand, style: Style, charge: number, speed = 1) {
     this.active = hand
     this.twistFrom = this.twist.x
-    this.arms[hand].punch(style, charge, hurried)
+    this.arms[hand].punch(style, charge, speed)
     this.arms[hand === 'L' ? 'R' : 'L'].mark()
   }
 
