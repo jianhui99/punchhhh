@@ -19,12 +19,13 @@
     <div id="words" aria-hidden="true"></div>
 
     <footer class="deck">
-      <p id="hint">左右交替出拳，怒气涨得更快</p>
+      <p id="hint">点按 J / K 出拳，按住蓄力，松开打出重拳</p>
       <div class="row">
         <div class="key" id="key-L"><kbd>J</kbd><span>左拳</span></div>
         <div class="rage" id="rage" role="meter" aria-label="怒气" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <span>怒气</span>
           <div class="tube"><div class="gas"></div></div>
-          <div class="readout"><span>怒气</span><span id="rage-value">0</span></div>
+          <span id="rage-value">0</span>
         </div>
         <div class="key" id="key-R"><kbd>K</kbd><span>右拳</span></div>
       </div>

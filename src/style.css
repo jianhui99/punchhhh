@@ -20,12 +20,12 @@ body { height: 100dvh; overflow: hidden; user-select: none; -webkit-user-select:
 #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 
 /* The title is the combo counter: every landed hit adds one more H. */
-.combo { position: fixed; inset: max(1.6vh, 10px) 0 auto; text-align: center; pointer-events: none; }
+.combo { position: fixed; inset: max(1.1vh, 6px) 0 auto; text-align: center; pointer-events: none; }
 
 #title {
   --n: 8;
   font-family: var(--display);
-  font-size: min(10.5vh, calc(92vw / (var(--n) * 0.5)));
+  font-size: min(8.6vh, calc(92vw / (var(--n) * 0.5)));
   font-weight: 400;
   line-height: 1;
   white-space: nowrap;
@@ -40,7 +40,7 @@ body { height: 100dvh; overflow: hidden; user-select: none; -webkit-user-select:
   from { transform: scale(1.7) rotate(10deg); color: var(--amber); }
 }
 
-#combo-info { display: inline-flex; gap: 0.9em; font-size: clamp(18px, 2.9vh, 30px); text-shadow: 0 2px 0 rgb(0 0 0 / 0.55); }
+#combo-info { display: inline-flex; gap: 0.9em; font-size: clamp(16px, 2.4vh, 26px); text-shadow: 0 2px 0 rgb(0 0 0 / 0.55); }
 #combo-info[hidden] { display: none; }
 #combo-bonus { color: var(--amber); }
 
@@ -49,7 +49,8 @@ body { height: 100dvh; overflow: hidden; user-select: none; -webkit-user-select:
   position: absolute;
   font-family: var(--display);
   font-weight: 400;
-  font-size: clamp(56px, 13vh, 150px);
+  font-size: calc(clamp(56px, 13vh, 150px) * var(--size, 1));
+  white-space: nowrap;
   line-height: 1;
   color: var(--bone);
   -webkit-text-stroke: 0.13em #b5140a;
@@ -66,15 +67,17 @@ body { height: 100dvh; overflow: hidden; user-select: none; -webkit-user-select:
   100% { opacity: 0; transform: rotate(var(--tilt)) translateY(-0.35em) scale(1.04); }
 }
 
-.deck { position: fixed; inset: auto 0 max(2.4vh, 14px); display: grid; justify-items: center; gap: 1.4vh; padding: 0 16px; pointer-events: none; }
+.deck { position: fixed; inset: auto 0 max(1.6vh, 10px); display: grid; justify-items: center; gap: 1vh; padding: 0 clamp(16px, 2.4vw, 40px); pointer-events: none; }
 
 #hint { font-size: clamp(17px, 2.6vh, 26px); text-shadow: 0 0 12px var(--ink), 0 2px 0 rgb(0 0 0 / 0.6); transition: opacity 0.4s; }
 #hint.done { opacity: 0; }
 
-.row { display: flex; align-items: center; justify-content: center; gap: clamp(10px, 1.8vw, 28px); width: min(720px, 100%); }
+/* Keys sit in the corners and the tube hugs the bottom edge, leaving the player's body in view. */
+.row { display: flex; align-items: end; justify-content: space-between; gap: clamp(10px, 1.8vw, 28px); width: 100%; }
 
 .key { display: grid; justify-items: center; gap: 4px; font-size: clamp(14px, 1.9vh, 18px); }
 .key kbd {
+  position: relative;
   display: grid;
   place-items: center;
   width: 2.1em;
@@ -88,11 +91,30 @@ body { height: 100dvh; overflow: hidden; user-select: none; -webkit-user-select:
 }
 .key.down kbd { transform: translateY(4px); background: var(--amber); box-shadow: 0 1px 0 #9a5f10, 0 0 24px rgb(255 181 46 / 0.75); }
 
+/* Charge fills clockwise around the held key. */
+.key kbd::after {
+  content: '';
+  position: absolute;
+  inset: -9px;
+  padding: 5px;
+  border-radius: 17px;
+  background: conic-gradient(var(--amber), var(--red) calc(var(--charge, 0) * 360deg), transparent 0);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.key.max kbd { background: var(--red); color: var(--bone); animation: tremble 0.09s linear infinite alternate; }
+
+@keyframes tremble {
+  from { translate: -1.5px 0; }
+  to { translate: 1.5px 0; }
+}
+
 /* Rage is a neon tube that lights up from the left electrode. */
-.rage { --fill: 0; flex: 1; min-width: 0; }
+.rage { --fill: 0; flex: 0 1 600px; min-width: 0; display: flex; align-items: center; gap: 14px; font-size: clamp(15px, 2vh, 19px); white-space: nowrap; text-shadow: 0 1px 0 rgb(0 0 0 / 0.7), 0 0 10px var(--ink); }
+#rage-value { min-width: 2.2em; }
 .tube {
   position: relative;
-  height: clamp(18px, 2.7vh, 26px);
+  flex: 1;
+  height: clamp(16px, 2.3vh, 22px);
   padding: 5px 13px;
   border-radius: 99px;
   background: linear-gradient(rgb(255 255 255 / 0.26), rgb(255 255 255 / 0.05) 38%, rgb(0 0 0 / 0.3) 70%, rgb(255 255 255 / 0.12)), rgb(16 34 31 / 0.72);
@@ -117,12 +139,10 @@ body { height: 100dvh; overflow: hidden; user-select: none; -webkit-user-select:
   to { box-shadow: 0 0 9px 3px var(--red), 0 0 34px 10px var(--red), 0 0 80px 14px rgb(255 58 38 / 0.5); }
 }
 
-.readout { display: flex; justify-content: space-between; margin-top: 7px; font-size: clamp(16px, 2.2vh, 21px); text-shadow: 0 1px 0 rgb(0 0 0 / 0.7); }
-
 #fatal { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; font-size: 22px; background: var(--ink); }
 #fatal[hidden] { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  #last.pop, .rage.full .gas { animation: none; }
+  #last.pop, .rage.full .gas, .key.max kbd { animation: none; }
   .gas { transition: none; }
 }

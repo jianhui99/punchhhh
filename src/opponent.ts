@@ -148,7 +148,7 @@ export class Opponent {
   private squash = new Spring(520, 13)
   private hair = new Spring(190, 6)
   private hairSide = new Spring(170, 6)
-  private slots = [0, 1].map(() => ({ local: new Vector3(), depth: new Spring(460, 8.5), dir: new Vector3(), age: 9 }))
+  private slots = [0, 1].map(() => ({ local: new Vector3(), depth: new Spring(460, 8.5), dir: new Vector3(), age: 9, radius: 0.13, ripple: 0 }))
 
   private pain = 0
   private flush = 0
@@ -312,6 +312,7 @@ export class Opponent {
     return this.head.localToWorld(out.copy(local))
   }
 
+  /** `power` runs 0 to 1 for quick punches and up to 2 for a fully charged one. */
   hit(hand: Hand, local: Vector3, dir: Vector3, power: number) {
     const s = hand === 'L' ? -1 : 1
     const force = 1 + power * 0.55
@@ -320,7 +321,10 @@ export class Opponent {
     slot.dir.copy(dir)
     slot.age = 0
     // Depth and pose jump straight to the peak so the hit-stop frame shows full impact.
-    slot.depth.x = 0.105 + 0.045 * power
+    // Depth stays below the radius, otherwise the surface would fold over itself.
+    slot.depth.x = 0.105 + 0.03 * power
+    slot.radius = 0.13 + 0.02 * power
+    slot.ripple = 0.011 * (1 + power * 0.5)
     slot.depth.v = 0
 
     const kick = (spring: Spring, jump: number, velocity: number) => {
@@ -348,7 +352,7 @@ export class Opponent {
         eye.pop.v = 0
       }
     }
-    this.pain = 1
+    this.pain = 1 + power * 0.35
     this.flush = Math.min(1, this.flush + 0.035 * force)
   }
 
@@ -422,9 +426,9 @@ export class Opponent {
       slot.age += dt
       slot.depth.step(dt)
       const p = this.head.localToWorld(slot.local.clone())
-      deform.uHitPos.value[i].set(p.x, p.y, p.z, 0.135)
+      deform.uHitPos.value[i].set(p.x, p.y, p.z, slot.radius)
       deform.uHitDir.value[i].set(slot.dir.x, slot.dir.y, slot.dir.z, slot.depth.x)
-      deform.uRipple.value[i].set(slot.age * 48, 0.011 * Math.exp(-slot.age * 5) * MathUtils.smoothstep(slot.age, 0, 0.05), 0, 0)
+      deform.uRipple.value[i].set(slot.age * 48, slot.ripple * Math.exp(-slot.age * 5) * MathUtils.smoothstep(slot.age, 0, 0.05), 0, 0)
     })
   }
 }

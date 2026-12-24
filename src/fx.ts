@@ -144,7 +144,7 @@ export class Fx {
     b.mesh.position.copy(p).addScaledVector(dir, 0.16)
     b.mesh.scale.setScalar(1.05 + power * 0.35)
     b.mat.uniforms.uSeed.value = Math.random() * 100
-    b.mat.uniforms.uHot.value = power
+    b.mat.uniforms.uHot.value = Math.min(1, power)
   }
 
   /** Particles obey game time; the burst runs on real time so it reads through the hit-stop. */
