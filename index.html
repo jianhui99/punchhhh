@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0c1f1c" />
+    <title>PUNCHHHH 解压拳馆</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🥊</text></svg>" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="view" aria-label="第一人称拳击场景"></canvas>
+
+    <header class="combo">
+      <h1 id="title" aria-label="PUNCHHHH">PUNC<span id="tail">HHH</span><b id="last">H</b></h1>
+      <p id="combo-info" hidden><span id="combo-count"></span><span id="combo-bonus"></span></p>
+    </header>
+
+    <div id="words" aria-hidden="true"></div>
+
+    <footer class="deck">
+      <p id="hint">左右交替出拳，怒气涨得更快</p>
+      <div class="row">
+        <div class="key" id="key-L"><kbd>J</kbd><span>左拳</span></div>
+        <div class="rage" id="rage" role="meter" aria-label="怒气" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div class="tube"><div class="gas"></div></div>
+          <div class="readout"><span>怒气</span><span id="rage-value">0</span></div>
+        </div>
+        <div class="key" id="key-R"><kbd>K</kbd><span>右拳</span></div>
+      </div>
+    </footer>
+
+    <p id="fatal" hidden></p>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
